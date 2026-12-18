@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ComNet – Multiple-Choice Reviewer Modules 1–10</title>
+<style>
+  :root {
+    --paper: #F7F4EE;
+    --surface: #FFFFFF;
+    --ink: #212B33;
+    --ink-soft: #5F6B73;
+    --line: #E4DDD0;
+    --line-strong: #C9C0AE;
+    --accent: #0F6B63;
+    --accent-dark: #0B554F;
+    --accent-soft: #E6F0ED;
+    --good: #1E7A45;
+    --good-soft: #E4F3E9;
+    --bad: #A93B2C;
+    --bad-soft: #F7E9E5;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 16px/1.55 var(--sans);
+    color: var(--ink);
+    background: var(--paper);
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: var(--accent-soft); color: var(--ink); }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 0 24px; }
+
+  /* ---------- masthead ---------- */
+  .masthead { border-top: 3px solid var(--accent); border-bottom: 1px solid var(--line); }
+  .masthead-inner { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; padding: 28px 0 20px; }
+  h1 { margin: 0; font-family: var(--serif); font-size: 1.75rem; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; }
+  .brand-sep { color: var(--accent); padding: 0 3px; font-weight: 400; }
+  .sub { margin: 5px 0 0; color: var(--ink-soft); font-size: .875rem; }
+  .exam-tags { margin: 0; font-size: .8125rem; color: var(--ink-soft); }
+  .exam-tags strong { color: var(--ink); font-weight: 600; }
+
+  /* ---------- quiz ---------- */
+  main.wrap { padding-top: 28px; padding-bottom: 48px; }
+  .topline { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+  .progress { flex: 1; height: 4px; background: var(--line); border-radius: 999px; overflow: hidden; }
+  .progress span { display: block; height: 100%; width: 0; background: var(--accent); border-radius: inherit; transition: width .3s var(--ease-out); }
+  .score { font-size: .8125rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .score strong { color: var(--ink); font-weight: 600; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 24px 28px 26px;
+    min-height: 380px;
+    display: flex;
+    flex-direction: column;
+  }
+  .meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .badge { font-size: .6875rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+  .badge-type { color: var(--accent); border-color: #BFD9D4; background: var(--accent-soft); }
+  .counter { margin-left: auto; font-size: .8125rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+
+  .prompt { font-family: var(--serif); font-size: 1.375rem; line-height: 1.4; margin: 18px 0 16px; max-width: 62ch; text-wrap: pretty; }
+
+  .options { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .opt {
+    display: flex; align-items: flex-start; gap: 12px;
+    width: 100%; text-align: left;
+    font: inherit; color: inherit; background: none; cursor: pointer;
+    border: 1px solid var(--line); border-radius: 10px;
+    padding: 11px 14px;
+    transition: border-color .15s ease, background .15s ease;
+  }
+  .opt:hover:not(:disabled) { border-color: var(--line-strong); background: #FCFBF7; }
+  .opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .opt:disabled { cursor: default; }
+  .opt .key {
+    flex: none; width: 22px; height: 22px; margin-top: 1px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: .75rem; font-weight: 700;
+    border: 1px solid var(--line-strong); border-radius: 6px;
+    color: var(--ink-soft);
+  }
+  .opt.correct { border-color: #9CC9AB; background: var(--good-soft); }
+  .opt.correct .key { border-color: var(--good); color: var(--good); }
+  .opt.wrong { border-color: #D9A79E; background: var(--bad-soft); }
+  .opt.wrong .key { border-color: var(--bad); color: var(--bad); }
+
+  .explain {
+    margin-top: 14px; padding: 12px 16px;
+    border-left: 3px solid var(--accent); background: var(--accent-soft);
+    border-radius: 0 8px 8px 0;
+    font-size: .9375rem; color: var(--ink);
+    animation: fadeUp .25s var(--ease-out);
+  }
+  .explain b { color: var(--accent-dark); }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+  .controls { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+  .btn {
+    font: inherit; font-size: .875rem; font-weight: 600;
+    padding: 9px 16px; border-radius: 9px; cursor: pointer;
+    border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink);
+    transition: border-color .15s ease, background .15s ease;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn-primary:disabled:hover { background: var(--accent); border-color: var(--accent); }
+  .spacer { flex: 1; }
+
+  .hint { margin: 18px 0 0; color: var(--ink-soft); font-size: .8125rem; display: flex; gap: 18px; flex-wrap: wrap; }
+  kbd {
+    font: .75rem var(--sans); font-weight: 600;
+    border: 1px solid var(--line-strong); border-bottom-width: 2px;
+    border-radius: 5px; padding: 1px 6px; background: var(--surface); color: var(--ink);
+  }
+
+  /* ---------- summary ---------- */
+  .summary h2 { font-family: var(--serif); font-size: 1.5rem; margin: 0 0 4px; }
+  .summary .big { font-size: 2.25rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .summary .sub { margin: 0 0 18px; }
+  .breakdown { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+  .breakdown li { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px dashed var(--line); padding: 6px 0; font-size: .9375rem; }
+  .breakdown .n { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+  .footnote { margin: 26px 0 0; font-size: .8125rem; color: var(--ink-soft); }
+
+  @media (max-width: 560px) {
+    .card { padding: 18px 18px 22px; }
+    .prompt { font-size: 1.2rem; }
+    .controls .btn { padding: 9px 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <div class="wrap masthead-inner">
+    <div class="brand">
+      <h1>ComNet <span class="brand-sep">/</span> Computer Networking</h1>
+      <p class="sub">Multiple-choice reviewer for Modules 1–10 &middot; Batangas State University – Lipa Campus</p>
+    </div>
+    <p class="exam-tags">Format: <strong>Multiple choice</strong></p>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <div class="topline">
+    <div class="progress" role="progressbar" aria-label="Quiz progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress">
+      <span id="progressFill"></span>
+    </div>
+    <span class="score" id="score" aria-live="polite"><strong>0</strong> / 0</span>
+  </div>
+
+  <article class="card" id="card" aria-live="polite">
+    <div id="quizView">
+      <div class="meta">
+        <span class="badge" id="qModule"></span>
+        <span class="badge badge-type" id="qTopic"></span>
+        <span class="counter" id="qCounter"></span>
+      </div>
+      <h2 class="prompt" id="qPrompt"></h2>
+      <ol class="options" id="qOptions"></ol>
+      <div class="explain" id="qExplain" hidden></div>
+    </div>
+
+    <div id="summaryView" class="summary" hidden>
+      <div class="meta"><span class="badge badge-type">Result</span></div>
+      <h2 style="margin-top:18px">Session complete</h2>
+      <p class="big" id="finalScore"></p>
+      <p class="sub" id="finalNote"></p>
+      <ul class="breakdown" id="finalBreakdown"></ul>
+    </div>
+  </article>
+
+  <div class="controls">
+    <button type="button" class="btn" id="prevBtn" disabled>Prev</button>
+    <button type="button" class="btn btn-primary" id="nextBtn" disabled>Next</button>
+    <span class="spacer"></span>
+    <button type="button" class="btn" id="shuffleBtn">Shuffle</button>
+    <button type="button" class="btn" id="restartBtn">Restart</button>
+  </div>
+
+  <p class="hint">
+    <span><kbd>1</kbd>–<kbd>4</kbd> or <kbd>A</kbd>–<kbd>D</kbd> answer</span>
+    <span><kbd>&rarr;</kbd> next · <kbd>&larr;</kbd> prev</span>
+    <span><kbd>S</kbd> shuffle · <kbd>R</kbd> restart</span>
+  </p>
+
+  <p class="footnote">One self-contained file - works offline on any phone, tablet or laptop. No internet needed.</p>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ------------------------------------------------------------------ *
+   *  Question bank - Modules 1-10                                       *
+   * ------------------------------------------------------------------ */
+  var QUESTIONS = [
+    // Module 1-2: OSPF basics
+    { m: "Module 1", t: "OSPF", q: "OSPF is best described as which kind of protocol?",
+      o: ["A distance-vector routing protocol", "A link-state routing protocol", "A static routing table", "A Layer 2 switching protocol"],
+      a: 1, why: "OSPF is link-state: routers share the state of their own links, so every router builds the same map before computing paths." },
+    { m: "Module 1", t: "OSPFv2 vs v3", q: "Which OSPF version serves IPv6 networks?",
+      o: ["OSPFv1", "OSPFv2", "OSPFv3", "RIPv2"],
+      a: 2, why: "OSPFv2 runs over IPv4; OSPFv3 runs over IPv6. Each keeps separate tables even on the same router." },
+    { m: "Module 1", t: "Cost", q: "In OSPF, what does \"shortest path\" actually mean?",
+      o: ["The fewest hops", "The physically nearest route", "The lowest total cost", "The fastest interface speed"],
+      a: 2, why: "SPF picks the path with the lowest total cost, not the physically closest one." },
+    { m: "Module 2", t: "Router ID", q: "Which order does a router use to choose its OSPF Router ID?",
+      o: ["Highest physical IP → loopback → admin-set", "Admin-set `router-id` → highest loopback → highest active physical", "Lowest interface IP → admin-set → loopback", "Loopback → admin-set → MAC address"],
+      a: 1, why: "Admin-configured router-id wins; otherwise the highest loopback IPv4; otherwise the highest active physical IPv4." },
+    { m: "Module 2", t: "Areas", q: "What is Area 0 in OSPF?",
+      o: ["The last area created", "A backup area", "The backbone every other area connects through", "The area reserved for loopbacks"],
+      a: 2, why: "Area 0 is the backbone. In multi-area OSPF all other areas attach to it, directly or through ABRs." },
+    { m: "Module 2", t: "ABR", q: "What does an Area Border Router (ABR) do?",
+      o: ["Filters packets between VLANs", "Sits between areas and summarises routes before passing them on", "Encrypts OSPF updates", "Assigns IP addresses in an area"],
+      a: 1, why: "An ABR touches Area 0 and another area, and summarises one area's routes for the other - which keeps tables small." },
+    { m: "Module 2", t: "Configuration", q: "In `network <address> <wildcard> area <id>`, how do you get the wildcard mask?",
+      o: ["Same as the subnet mask", "The subnet mask doubled", "255.255.255.255 minus the subnet mask", "The gateway address inverted"],
+      a: 2, why: "The wildcard is the inverted subnet mask: 255.255.255.255 − subnet mask." },
+    { m: "Module 2", t: "Passive interface", q: "What does a passive interface do?",
+      o: ["Stops all routing on the interface", "Sends extra hellos for faster convergence", "Stops OSPF messages leaving it but still advertises its network", "Locks the interface to Area 0"],
+      a: 2, why: "It silences OSPF on that interface (no hellos) while the network is still advertised - ideal for LANs facing end devices." },
+    { m: "Module 3", t: "Timers", q: "What are the default hello and dead intervals on a broadcast OSPF link?",
+      o: ["5 s and 20 s", "10 s and 40 s", "30 s and 120 s", "10 s and 60 s"],
+      a: 1, why: "Hello every 10 s, dead after 40 s (dead = 4 × hello). Both ends must match or no adjacency forms." },
+    { m: "Module 2", t: "Scaling", q: "What happens to single-area OSPF as the network grows?",
+      o: ["Nothing changes", "LSDB size, LSA flooding and SPF work all grow", "OSPF automatically converts to multi-area", "Cost values are reset"],
+      a: 1, why: "One area means one big LSDB, more flooding and more SPF recalculations - the reason multi-area OSPF exists." },
+    { m: "Module 1", t: "LSDB", q: "What is the Link-State Database (LSDB)?",
+      o: ["The list of blocked routes", "The map every router builds from the LSAs it received", "The ARP table", "The list of loopback addresses"],
+      a: 1, why: "Each router floods LSAs until everyone in the area holds the same set; together they form the LSDB map." },
+    { m: "Module 1", t: "OSPFv2/v3", q: "A router runs OSPFv2 and OSPFv3 at the same time. What is true?",
+      o: ["They share one LSDB", "They keep separate adjacency, topology and routing tables", "Only one can be active", "They must use the same Router ID"],
+      a: 1, why: "Each version maintains its own tables - they are never merged, even on the same router." },
+
+    // Module 3: DR/BDR, cost, default route
+    { m: "Module 3", t: "DR/BDR election", q: "How is the DR chosen on a shared LAN?",
+      o: ["Lowest MAC address first", "Priority first, then highest Router ID", "Highest Router ID first, then priority", "The first router that boots always wins"],
+      a: 1, why: "Priority (default 1) is compared first; the Router ID only breaks a tie. Highest becomes DR, second-highest BDR." },
+    { m: "Module 3", t: "DR/BDR election", q: "What does an interface priority of 0 mean in the DR election?",
+      o: ["It always becomes DR", "It is excluded from the election entirely", "It becomes BDR only", "It resets the election"],
+      a: 1, why: "Priority 0 means the router can never be DR or BDR. Range is 0-255, default 1." },
+    { m: "Module 3", t: "Neighbour states", q: "Two drothers show neighbour state Two-Way. What does that mean?",
+      o: ["A configuration error", "The adjacency is normal - drothers only fully sync with DR and BDR", "The timers do not match", "OSPF is not enabled"],
+      a: 1, why: "Drothers never form full adjacencies with each other - only with the DR and BDR. Two-Way between drothers is normal." },
+    { m: "Module 3", t: "Cost", q: "How is OSPF cost calculated?",
+      o: ["Hops × 10", "Reference bandwidth ÷ interface bandwidth", "Interface bandwidth × reference bandwidth", "Subnet mask length"],
+      a: 1, why: "Cost = reference bandwidth ÷ interface bandwidth, summed along the path. Lower total cost wins." },
+    { m: "Module 3", t: "Reference bandwidth", q: "Why must you raise the reference bandwidth on fast links?",
+      o: ["Because the default is too high", "Because at the default, Gigabit and 10-Gigabit both round to cost 1", "Because it reduces Router ID conflicts", "Because Area 0 requires it"],
+      a: 1, why: "The default (100 Mbps) is too low: 1G costs 0.1 and 10G costs 0.01, both rounding to 1 - OSPF cannot tell them apart." },
+    { m: "Module 3", t: "Default route", q: "Which command makes an OSPF edge router originate a default route?",
+      o: ["default-route ospf", "default-information originate", "network 0.0.0.0 area 0", "redistribute static"],
+      a: 1, why: "Add a static default route, then `default-information originate` under `router ospf`." },
+    { m: "Module 3", t: "Default route", q: "How does an OSPF-injected default route appear in the routing table?",
+      o: ["O", "O IA", "O*E2", "S*"],
+      a: 2, why: "It shows as O*E2 - an OSPF external type-2 route (candidate default)." },
+    { m: "Module 3", t: "DR/BDR election", q: "A new router with a higher priority joins a LAN that already has a DR. What happens?",
+      o: ["It immediately becomes DR", "Nothing - the current DR keeps its role until it fails", "The election restarts instantly", "Both become DR"],
+      a: 1, why: "OSPF does not preempt a healthy DR/BDR. Only clearing the OSPF process or a failure forces a new election." },
+    { m: "Module 3", t: "Adjacency", q: "Two routers are cabled together but stuck with no adjacency. Which is NOT one of the usual causes?",
+      o: ["Subnet mask mismatch", "Hello/dead timer mismatch", "Network type mismatch", "Different device hostnames"],
+      a: 3, why: "Hostnames do not matter. The class causes are mask, timers, network type and a wrong or missing network command." },
+
+    // Module 4-5: Security
+    { m: "Module 4", t: "CIA", q: "Which set correctly matches the CIA triad?",
+      o: ["Confidentiality = who can see, Integrity = unchanged, Availability = reachable", "Confidentiality = reachable, Integrity = who can see, Availability = unchanged", "Confidentiality = backup, Integrity = firewall, Availability = VPN", "Confidentiality = encrypted, Integrity = fast, Availability = cheap"],
+      a: 0, why: "Confidentiality: only authorised people can see it. Integrity: it is not changed without permission. Availability: authorised users can reach it." },
+    { m: "Module 4", t: "Security terms", q: "In the security chain, what is an exploit?",
+      o: ["A valuable thing to protect", "A weakness in a system", "The method or tool used to take advantage of a vulnerability", "The chance of damage"],
+      a: 2, why: "Asset = the thing, vulnerability = the weakness, threat = what could harm it, exploit = the method using the weakness, risk = the chance of damage, mitigation = the action reducing it." },
+    { m: "Module 5", t: "Malware", q: "Which malware usually needs a person to open or run an infected file before it spreads?",
+      o: ["Worm", "Virus", "Trojan", "Adware"],
+      a: 1, why: "A virus attaches to a program or file and typically spreads when the user runs it. Worms spread by themselves." },
+    { m: "Module 5", t: "Malware", q: "Which malware copies itself and spreads automatically across a network, without a person?",
+      o: ["Virus", "Trojan", "Worm", "Spyware"],
+      a: 2, why: "Worms self-replicate over the network - e.g. Stuxnet and Code Red - eating bandwidth as they go." },
+    { m: "Module 5", t: "Malware", q: "Which malware disguises itself as useful software and does NOT reproduce itself?",
+      o: ["Worm", "Virus", "Trojan horse", "Rootkit"],
+      a: 2, why: "A Trojan looks legitimate but does harm once installed - unlike viruses and worms, it does not copy itself." },
+    { m: "Module 5", t: "SYN flood", q: "What makes a TCP SYN flood a DoS attack?",
+      o: ["It encrypts the server's files", "Half-open connections pile up and real users cannot connect", "It poisons the ARP cache", "It changes the DNS server"],
+      a: 1, why: "The attacker sends many SYNs; the server answers SYN-ACK and waits for ACKs that never arrive, filling its connection table." },
+    { m: "Module 5", t: "ARP", q: "How does ARP cache poisoning let an attacker sit in the middle of traffic?",
+      o: ["By guessing passwords", "By sending fake ARP replies that claim its MAC belongs to the gateway's IP", "By flooding UDP ports", "By taking over DHCP"],
+      a: 1, why: "Devices trust unsolicited ARP replies, so the attacker's MAC gets cached against another IP and traffic flows through them." },
+    { m: "Module 5", t: "DHCP", q: "Which three wrong settings can a rogue DHCP server hand out?",
+      o: ["Default gateway, DNS server, IP address", "Router ID, area, cost", "SSID, password, channel", "MAC address, port, VLAN"],
+      a: 0, why: "A rogue DHCP server can give a wrong gateway (traffic via the attacker), a wrong DNS server (fake sites) or an invalid IP - effectively a DoS." },
+    { m: "Module 5", t: "IDS/IPS", q: "What is the difference between IDS and IPS?",
+      o: ["IDS blocks, IPS only alerts", "IDS detects and alerts, IPS also blocks", "They are identical", "IPS is only for email"],
+      a: 1, why: "IDS = detect and alert. IPS = detect and also drop/block the malicious traffic." },
+    { m: "Module 5", t: "Hashing", q: "What does hashing verify on its own?",
+      o: ["Confidentiality", "Integrity - that the message did not change", "Availability", "Authentication of the sender"],
+      a: 1, why: "Same hash = unchanged message. It does not hide the message, and without a key it does not prove who sent it." },
+    { m: "Module 5", t: "HMAC", q: "What does HMAC add to a plain hash?",
+      o: ["A shared secret key, giving origin authentication too", "A longer message", "A public key", "Compression"],
+      a: 0, why: "HMAC = hash + shared secret key, so a match proves integrity AND that the sender holds the key." },
+    { m: "Module 5", t: "Encryption", q: "Which statement about symmetric encryption is correct?",
+      o: ["It uses a public/private key pair", "It uses one shared secret key and is faster", "It can only sign documents", "It needs a certificate authority"],
+      a: 1, why: "Symmetric = one shared key for encrypt and decrypt, faster than asymmetric - used for bulk data like VPN traffic (AES)." },
+    { m: "Module 5", t: "Encryption", q: "Which group are asymmetric algorithms?",
+      o: ["AES, DES, 3DES", "RSA, Diffie-Hellman, ECC", "MD5, SHA-1, SHA-2", "RC4, SEAL"],
+      a: 1, why: "Asymmetric uses a public/private key pair - RSA and Diffie-Hellman for key exchange/signatures, ECC for smaller keys. AES/DES are symmetric; MD5/SHA are hashes." },
+    { m: "Module 5", t: "Attack types", q: "What is a reconnaissance attack?",
+      o: ["Gathering information about the target before breaking in", "Overloading a server", "Stealing a password", "Modifying packets in transit"],
+      a: 0, why: "Recon is the information-gathering stage - not a compromise yet, but an early warning sign." },
+    { m: "Module 5", t: "Security appliances", q: "Which appliance protects email traffic, and which protects web traffic?",
+      o: ["ESA = email, WSA = web", "ESA = web, WSA = email", "Both protect email", "Both protect web"],
+      a: 0, why: "ESA guards SMTP/email; WSA guards web traffic with URL filtering and malware scanning." },
+
+    // Module 6-7: ACLs
+    { m: "Module 6", t: "ACL basics", q: "What part of a packet does an ACL inspect?",
+      o: ["The payload", "The header - source, destination, protocol, port", "Only the MAC address", "Only the payload checksum"],
+      a: 1, why: "ACLs are header-only; they never look at the payload contents." },
+    { m: "Module 6", t: "ACL order", q: "ACLs are processed top-down and stop at the first match. What does that imply?",
+      o: ["The order of rules does not matter", "Later rules are never read for a packet that already matched", "The most specific rule is always checked first", "The last rule wins"],
+      a: 1, why: "First match wins and processing stops - a common trap called shadowing." },
+    { m: "Module 6", t: "Shadowing", q: "What is shadowing in an ACL?",
+      o: ["Duplicate remarks", "A broad rule placed early makes narrower rules below it unreachable", "An ACL applied in both directions", "A rule that is commented out"],
+      a: 1, why: "If a broad permit matches first, the specific deny below never runs - put the most specific rules first." },
+    { m: "Module 6", t: "Implicit deny", q: "What is the implicit deny?",
+      o: ["An optional last rule", "The invisible final rule that drops any packet no earlier ACE matched", "A rule that allows everything", "A comment line"],
+      a: 1, why: "It is automatically appended to every IPv4 ACL. That is why an ACL needs at least one permit or it blocks everything." },
+    { m: "Module 6", t: "Wildcard masks", q: "What does the wildcard mask `0.0.0.63` match?",
+      o: ["A /24 network", "A /26 network", "One exact host", "All IPv4 addresses"],
+      a: 1, why: "63 = six ignored bits → /26. Remember: 0 = must match, 1 = ignore, and 255.255.255.255 − mask gives the wildcard." },
+    { m: "Module 6", t: "Wildcard masks", q: "What is the wildcard mask for a /20 network?",
+      o: ["0.0.0.255", "0.0.15.255", "0.0.3.255", "0.0.255.255"],
+      a: 1, why: "/20 = 255.255.240.0, so the wildcard is 255.255.255.255 − 255.255.240.0 = 0.0.15.255." },
+    { m: "Module 7", t: "Standard ACL", q: "What does a standard IPv4 ACL filter on?",
+      o: ["Source address only", "Source and destination", "Protocol and port", "MAC address"],
+      a: 0, why: "Standard ACLs see only the source IPv4 address - which is why they are placed near the destination." },
+    { m: "Module 7", t: "Placement", q: "Where should a standard ACL be placed?",
+      o: ["As close to the source as possible", "As close to the destination as possible", "Only on Area 0 routers", "Only inbound on every router"],
+      a: 1, why: "Near the destination (outbound on the last router). Placed near the source, it would block that source from other destinations too." },
+    { m: "Module 7", t: "Placement", q: "Where should an extended ACL be placed?",
+      o: ["Near the destination", "Near the source", "Only on the core router", "Only outbound"],
+      a: 1, why: "Near the source - it can see the destination, so unwanted traffic is dropped before it crosses the network." },
+    { m: "Module 7", t: "Number ranges", q: "Which number ranges belong to extended ACLs?",
+      o: ["1-99 and 1300-1999", "100-199 and 2000-2699", "1-199 only", "200-299"],
+      a: 1, why: "Extended = 100-199 and 2000-2699; standard = 1-99 and 1300-1999." },
+    { m: "Module 7", t: "established", q: "What does the `established` keyword allow back in?",
+      o: ["Any TCP traffic", "Only TCP segments with ACK or RST - replies to connections started inside", "All UDP traffic", "Only ICMP"],
+      a: 1, why: "Applied outbound toward the LAN, it lets return traffic of inside-started connections in, while a fresh outside request is denied." },
+    { m: "Module 7", t: "VTY", q: "Which command restricts who may log in to the router's VTY lines?",
+      o: ["ip access-group <acl> in", "access-class <acl> in", "access-list <acl> in", "line vty permit <acl>"],
+      a: 1, why: "`access-class` binds an ACL to the VTY lines; `in` filters incoming login attempts. `ip access-group` is for physical interfaces." },
+    { m: "Module 7", t: "Direction", q: "An inbound ACL is checked at which point?",
+      o: ["After the routing lookup", "Before the routing lookup", "Only after NAT", "Only when the packet leaves"],
+      a: 1, why: "Inbound is checked as the packet arrives, before routing - so denied traffic costs no routing work. Outbound is checked after routing." },
+    { m: "Module 7", t: "Wildcard masks", q: "In a wildcard mask, what does a bit value of 0 mean?",
+      o: ["Ignore this bit", "This bit must match exactly", "The address is invalid", "Match any value"],
+      a: 1, why: "0 = match exactly, 1 = ignore - the opposite of a subnet mask, where the 1s mark the network part." },
+
+    // Module 8-10: WAN, VPN, QoS, management, troubleshooting, virtualization
+    { m: "Module 8", t: "WAN", q: "Which WAN option is private and predictable, but usually expensive?",
+      o: ["Broadband internet", "Leased line", "Public Wi-Fi", "Cable modem"],
+      a: 1, why: "A leased line gives a dedicated private connection with stable performance; broadband is cheaper but its performance varies." },
+    { m: "Module 8", t: "WAN topologies", q: "What is the main weakness of hub-and-spoke?",
+      o: ["It needs too many links", "The hub is a bottleneck and single point of failure", "It cannot reach the internet", "It has no routing"],
+      a: 1, why: "Every branch depends on the hub - and branch-to-branch traffic has to pass through it." },
+    { m: "Module 8", t: "WAN topologies", q: "What is the trade-off of a full-mesh topology?",
+      o: ["No redundancy", "Many links = more cost and complexity", "It only works with two sites", "It cannot route directly"],
+      a: 1, why: "Full mesh gives direct paths and redundancy, but the number of links, cost and complexity grow fast - practical with fewer sites." },
+    { m: "Module 8", t: "VPN", q: "What distinguishes a remote-access VPN from a site-to-site VPN?",
+      o: ["Remote-access connects one user/device; site-to-site connects two networks", "Remote-access is always unencrypted", "Site-to-site needs no gateways", "There is no difference"],
+      a: 0, why: "Remote-access = individual client to the organisation (often browser or client based). Site-to-site = two networks joined by gateways." },
+    { m: "Module 8", t: "IPsec", q: "What does IPsec tunnel mode do that transport mode does not?",
+      o: ["Encrypts only the payload", "Encapsulates the whole original packet and adds a new outer IP header", "Works without keys", "Protects only UDP"],
+      a: 1, why: "Tunnel mode wraps the entire IP packet in a new outer header (gateway-to-gateway, hides internal addressing). Transport mode protects just the payload." },
+    { m: "Module 8", t: "IPsec", q: "Which IPsec component negotiates security associations and keys?",
+      o: ["ESP", "IKE", "AH only", "TCP"],
+      a: 1, why: "IKE handles the negotiation of security associations and keying material; ESP carries the encryption and integrity protection." },
+    { m: "Module 8", t: "QoS", q: "Which statement about QoS is correct?",
+      o: ["It creates more bandwidth", "It allocates existing bandwidth when the network is congested", "It replaces encryption", "It only works on WAN links"],
+      a: 1, why: "QoS does not add bandwidth - it decides how available capacity is shared (queuing, shaping, policing, marking)." },
+    { m: "Module 8", t: "QoS", q: "What is jitter?",
+      o: ["Total bandwidth", "Variation in packet delay", "Packets that never arrive", "The configured speed"],
+      a: 1, why: "Jitter is delay variation - one of the metrics voice and video are most sensitive to, along with latency and loss." },
+    { m: "Module 8", t: "QoS", q: "Which field is commonly used to mark traffic for QoS?",
+      o: ["MAC address", "DSCP in the IP header", "TTL", "Checksum"],
+      a: 1, why: "DSCP is the IP-header marking field; devices then need policies that honour the mark." },
+    { m: "Module 9", t: "SNMP", q: "What does SNMPv3 add over SNMPv2c?",
+      o: ["Authentication and privacy", "Faster polls", "A new OID format", "IPv6 support only"],
+      a: 0, why: "v1/v2c rely on community strings; v3 supports authentication and privacy options." },
+    { m: "Module 9", t: "Syslog", q: "In Syslog severity, which is the most severe level?",
+      o: ["7 Debugging", "6 Informational", "0 Emergency", "4 Warning"],
+      a: 2, why: "0 Emergency (system unusable) down to 7 Debugging - lower number = more severe." },
+    { m: "Module 9", t: "NTP", q: "Why is NTP important on a network?",
+      o: ["It assigns IP addresses", "It synchronises clocks so logs can be correlated", "It encrypts management traffic", "It discovers neighbours"],
+      a: 1, why: "Consistent time across devices makes log correlation and troubleshooting possible." },
+    { m: "Module 9", t: "Troubleshooting", q: "What is the first step of the repeatable troubleshooting method?",
+      o: ["Implement a solution", "Establish a theory", "Identify the problem and gather symptoms", "Document"],
+      a: 2, why: "Identify first (symptoms, scope), then theory → test → implement → verify → document. If the theory fails, go back to evidence." },
+    { m: "Module 10", t: "SDN", q: "What does Software-Defined Networking separate?",
+      o: ["IPv4 from IPv6", "The control plane from the data plane", "LAN from WAN", "Users from groups"],
+      a: 1, why: "The controller decides policy (control plane) while devices forward packets (data plane) - giving a central logical view." },
+    { m: "Module 10", t: "Virtualization", q: "Where does a Type 1 hypervisor run?",
+      o: ["On top of a host operating system", "Directly on the hardware", "Inside a browser", "On a switch"],
+      a: 1, why: "Type 1 runs directly on hardware; Type 2 runs on top of a host OS." },
+    { m: "Module 10", t: "Virtualization", q: "What connects VMs to each other and to the physical network in a virtualised host?",
+      o: ["A patch panel", "A virtual switch", "A VPN gateway", "An OSPF area"],
+      a: 1, why: "Virtual NICs attach VMs to a virtual switch, which forwards between virtual ports and uplinks to the physical NIC." }
+  ];
+
+  /* ------------------------------------------------------------------ *
+   *  State and helpers                                                 *
+   * ------------------------------------------------------------------ */
+  var order = [];
+  var idx = 0;
+  var answers = {}; // question index in order -> chosen option
+
+  var els = {
+    progress: document.getElementById("progress"),
+    progressFill: document.getElementById("progressFill"),
+    score: document.getElementById("score"),
+    quizView: document.getElementById("quizView"),
+    summaryView: document.getElementById("summaryView"),
+    module: document.getElementById("qModule"),
+    topic: document.getElementById("qTopic"),
+    counter: document.getElementById("qCounter"),
+    prompt: document.getElementById("qPrompt"),
+    options: document.getElementById("qOptions"),
+    explain: document.getElementById("qExplain"),
+    prevBtn: document.getElementById("prevBtn"),
+    nextBtn: document.getElementById("nextBtn"),
+    shuffleBtn: document.getElementById("shuffleBtn"),
+    restartBtn: document.getElementById("restartBtn"),
+    finalScore: document.getElementById("finalScore"),
+    finalNote: document.getElementById("finalNote"),
+    finalBreakdown: document.getElementById("finalBreakdown")
+  };
+
+  var KEYS = ["A", "B", "C", "D"];
+
+  function shuffle(arr) {
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+    }
+    return arr;
+  }
+
+  function answeredCount() { return Object.keys(answers).length; }
+  function correctCount() {
+    var n = 0;
+    for (var k in answers) { if (answers[k] === QUESTIONS[order[k]].a) n++; }
+    return n;
+  }
+
+  function start(shuffled) {
+    order = QUESTIONS.map(function (_, i) { return i; });
+    if (shuffled) shuffle(order);
+    idx = 0;
+    answers = {};
+    els.summaryView.hidden = true;
+    els.quizView.hidden = false;
+    render();
+  }
+
+  function showSummary() {
+    els.quizView.hidden = true;
+    els.summaryView.hidden = false;
+    var total = QUESTIONS.length;
+    var done = answeredCount();
+    var right = correctCount();
+    els.finalScore.textContent = right + " / " + total;
+    els.finalNote.textContent = done < total
+      ? "You answered " + done + " of " + total + " - the rest were left blank."
+      : (right === total ? "Perfect run." : (right / total >= 0.7 ? "Solid - review the ones you missed." : "Keep going - redo the missed modules below."));
+    // per-module breakdown
+    var byModule = {};
+    order.forEach(function (qi, pos) {
+      var q = QUESTIONS[qi];
+      byModule[q.m] = byModule[q.m] || { right: 0, total: 0 };
+      byModule[q.m].total++;
+      if (answers[pos] === q.a) byModule[q.m].right++;
+    });
+    els.finalBreakdown.innerHTML = "";
+    Object.keys(byModule).forEach(function (m) {
+      var row = byModule[m];
+      var li = document.createElement("li");
+      var name = document.createElement("span");
+      name.textContent = m;
+      var n = document.createElement("span");
+      n.className = "n";
+      n.textContent = row.right + " / " + row.total + " correct";
+      li.appendChild(name); li.appendChild(n);
+      els.finalBreakdown.appendChild(li);
+    });
+  }
+
+  function render() {
+    var qi = order[idx];
+    var q = QUESTIONS[qi];
+    els.module.textContent = q.m;
+    els.topic.textContent = q.t;
+    els.counter.textContent = (idx + 1) + " / " + order.length;
+    els.prompt.textContent = q.q;
+
+    // options
+    els.options.innerHTML = "";
+    q.o.forEach(function (text, i) {
+      var li = document.createElement("li");
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "opt";
+      var key = document.createElement("span");
+      key.className = "key";
+      key.textContent = KEYS[i];
+      var label = document.createElement("span");
+      label.textContent = text;
+      btn.appendChild(key); btn.appendChild(label);
+      btn.addEventListener("click", function () { choose(i); });
+      li.appendChild(btn);
+      els.options.appendChild(li);
+    });
+
+    // restore answered state
+    var chosen = answers[idx];
+    if (chosen !== undefined) {
+      paint(chosen);
+      els.nextBtn.disabled = false;
+    } else {
+      els.explain.hidden = true;
+      els.nextBtn.disabled = true;
+    }
+
+    els.prevBtn.disabled = idx === 0;
+    els.nextBtn.textContent = idx === order.length - 1 ? "Finish" : "Next";
+
+    var pct = Math.round((answeredCount() / order.length) * 100);
+    els.progressFill.style.width = pct + "%";
+    els.progress.setAttribute("aria-valuenow", pct);
+    els.score.innerHTML = "<strong>" + correctCount() + "</strong> / " + answeredCount();
+  }
+
+  function paint(chosen) {
+    var q = QUESTIONS[order[idx]];
+    var buttons = els.options.querySelectorAll(".opt");
+    buttons.forEach(function (btn, i) {
+      btn.disabled = true;
+      if (i === q.a) btn.classList.add("correct");
+      if (i === chosen && chosen !== q.a) btn.classList.add("wrong");
+    });
+    els.explain.hidden = false;
+    els.explain.innerHTML = (chosen === q.a ? "<b>Correct.</b> " : "<b>Not quite.</b> ") + q.why;
+  }
+
+  function choose(option) {
+    if (answers[idx] !== undefined) return;
+    answers[idx] = option;
+    paint(option);
+    els.nextBtn.disabled = false;
+    render();
+  }
+
+  function next() {
+    if (idx < order.length - 1) { idx++; render(); return; }
+    showSummary();
+  }
+
+  function prev() {
+    if (idx > 0) { idx--; render(); }
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  Events                                                            *
+   * ------------------------------------------------------------------ */
+  els.nextBtn.addEventListener("click", next);
+  els.prevBtn.addEventListener("click", prev);
+  els.shuffleBtn.addEventListener("click", function () { start(true); });
+  els.restartBtn.addEventListener("click", function () { start(false); });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    var k = e.key.toLowerCase();
+    if (k >= "1" && k <= "4") { choose(parseInt(k, 10) - 1); e.preventDefault(); return; }
+    if (k >= "a" && k <= "d") { choose(k.charCodeAt(0) - 97); e.preventDefault(); return; }
+    if (e.key === "ArrowRight" || e.key === "Enter") { if (!els.nextBtn.disabled) { next(); e.preventDefault(); } return; }
+    if (e.key === "ArrowLeft") { prev(); e.preventDefault(); return; }
+    if (k === "s") { start(true); e.preventDefault(); return; }
+    if (k === "r") { start(false); e.preventDefault(); }
+  });
+
+  start(false);
+})();
+</script>
+</body>
+</html>

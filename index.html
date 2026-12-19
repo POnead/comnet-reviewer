@@ -665,8 +665,19 @@
    * ------------------------------------------------------------------ */
   els.nextBtn.addEventListener("click", next);
   els.prevBtn.addEventListener("click", prev);
-  els.shuffleBtn.addEventListener("click", function () { start(true); });
+  els.shuffleBtn.addEventListener("click", reshuffleOptions);
   els.restartBtn.addEventListener("click", function () { start(false); });
+
+  function reshuffleOptions() {
+    var qi = order[idx];
+    var before = (optionOrder[qi] || []).join(",");
+    var idxs = QUESTIONS[qi].o.map(function (_, k) { return k; });
+    shuffle(idxs);
+    if (idxs.join(",") === before && idxs.length > 1) idxs.push(idxs.shift()); // guarantee a visible change
+    optionOrder[qi] = idxs;
+    render();
+    playCardAnim("riffle");
+  }
 
   document.addEventListener("keydown", function (e) {
     if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
@@ -675,7 +686,7 @@
     if (k >= "a" && k <= "d") { choose(k.charCodeAt(0) - 97); e.preventDefault(); return; }
     if (e.key === "ArrowRight" || e.key === "Enter") { if (!els.nextBtn.disabled) { next(); e.preventDefault(); } return; }
     if (e.key === "ArrowLeft") { prev(); e.preventDefault(); return; }
-    if (k === "s") { start(true); e.preventDefault(); return; }
+    if (k === "s") { reshuffleOptions(); e.preventDefault(); return; }
     if (k === "r") { start(false); e.preventDefault(); }
   });
 

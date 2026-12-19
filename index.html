@@ -468,7 +468,7 @@
    * ------------------------------------------------------------------ */
   var order = [];
   var idx = 0;
-  var answers = {}; // question index in order -> chosen option
+  var answers = {}; // question index -> chosen option (original index)
 
   var els = {
     progress: document.getElementById("progress"),
@@ -524,7 +524,7 @@
   function answeredCount() { return Object.keys(answers).length; }
   function correctCount() {
     var n = 0;
-    for (var k in answers) { if (answers[k] === QUESTIONS[order[k]].a) n++; }
+    for (var k in answers) { if (answers[k] === QUESTIONS[k].a) n++; }
     return n;
   }
 
@@ -562,7 +562,7 @@
       var q = QUESTIONS[qi];
       byModule[q.m] = byModule[q.m] || { right: 0, total: 0 };
       byModule[q.m].total++;
-      if (answers[pos] === q.a) byModule[q.m].right++;
+      if (answers[qi] === q.a) byModule[q.m].right++;
     });
     els.finalBreakdown.innerHTML = "";
     Object.keys(byModule).forEach(function (m) {
@@ -606,7 +606,7 @@
     });
 
     // restore answered state
-    if (answers[idx] !== undefined) {
+    if (answers[qi] !== undefined) {
       paint();
       els.nextBtn.disabled = false;
     } else {
@@ -631,7 +631,7 @@
     var qi = order[idx];
     var q = QUESTIONS[qi];
     var shown = optionOrder[qi] || q.o.map(function (_, k) { return k; });
-    var chosen = answers[idx];
+    var chosen = answers[qi];
     els.options.querySelectorAll(".opt").forEach(function (btn, i) {
       btn.disabled = true;
       var orig = shown[i];
@@ -643,9 +643,10 @@
   }
 
   function choose(pos) {
-    if (answers[idx] !== undefined) return;
-    var shown = optionOrder[order[idx]];
-    answers[idx] = shown ? shown[pos] : pos;
+    var qi = order[idx];
+    if (answers[qi] !== undefined) return;
+    var shown = optionOrder[qi];
+    answers[qi] = shown ? shown[pos] : pos;
     paint();
     els.nextBtn.disabled = false;
     updateMeters();
@@ -666,15 +667,22 @@
   els.nextBtn.addEventListener("click", next);
   els.prevBtn.addEventListener("click", prev);
   els.shuffleBtn.addEventListener("click", reshuffleOptions);
-  els.restartBtn.addEventListener("click", function () { start(false); });
+  els.restartBtn.addEventListener("click", function () { start(true); });
 
   function reshuffleOptions() {
-    var qi = order[idx];
-    var before = (optionOrder[qi] || []).join(",");
-    var idxs = QUESTIONS[qi].o.map(function (_, k) { return k; });
-    shuffle(idxs);
-    if (idxs.join(",") === before && idxs.length > 1) idxs.push(idxs.shift()); // guarantee a visible change
-    optionOrder[qi] = idxs;
+    var cur = order[idx];
+    var before = (optionOrder[cur] || []).join(",");
+    QUESTIONS.forEach(function (q, qi) {
+      optionOrder[qi] = shuffle(q.o.map(function (_, k) { return k; }));
+    });
+    if (optionOrder[cur].join(",") === before && optionOrder[cur].length > 1) {
+      optionOrder[cur].push(optionOrder[cur].shift()); // guarantee a visible change
+    }
+    shuffle(order);
+    // jump to the first unanswered question in the new order
+    idx = 0;
+    while (idx < order.length && answers[order[idx]] !== undefined) idx++;
+    if (idx >= order.length) idx = 0;
     render();
     playCardAnim("riffle");
   }
@@ -715,7 +723,7 @@
 
   applyMotion();
   refreshMotionNote();
-  start(false);
+  start(true);
 })();
 </script>
 </body>

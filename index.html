@@ -137,9 +137,49 @@
     .prompt { font-size: 1.2rem; }
     .controls .btn { padding: 9px 12px; }
   }
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  /* ---------- motion ---------- */
+  .card.anim-next { animation: slideNext .32s var(--ease-out); }
+  .card.anim-prev { animation: slidePrev .32s var(--ease-out); }
+  .card.anim-riffle { animation: cardRiffle .42s var(--ease-out); }
+  @keyframes slideNext {
+    from { opacity: 0; transform: translateX(36px); }
+    to { opacity: 1; transform: none; }
   }
+  @keyframes slidePrev {
+    from { opacity: 0; transform: translateX(-36px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes cardRiffle {
+    0% { transform: rotate(0); }
+    30% { transform: rotate(-1deg); }
+    65% { transform: rotate(.8deg); }
+    100% { transform: rotate(0); }
+  }
+  .opt { animation: optionIn .28s var(--ease-out) both; }
+  .options li:nth-child(1) .opt { animation-delay: .02s; }
+  .options li:nth-child(2) .opt { animation-delay: .06s; }
+  .options li:nth-child(3) .opt { animation-delay: .1s; }
+  .options li:nth-child(4) .opt { animation-delay: .14s; }
+  @keyframes optionIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+  .opt:active:not(:disabled) { transform: translateY(1px); }
+  .opt.correct .key, .opt.wrong .key { animation: keyPop .3s var(--ease-out); }
+  @keyframes keyPop {
+    0% { transform: scale(.7); }
+    60% { transform: scale(1.15); }
+    100% { transform: scale(1); }
+  }
+  .motion-note { margin: 10px 0 0; font-size: .8125rem; color: var(--ink-soft); }
+  .link-btn { font: inherit; font-size: .8125rem; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
+  body.no-motion *, body.no-motion *::before, body.no-motion *::after {
+    animation-duration: .01ms !important;
+    animation-delay: 0s !important;
+    transition-duration: .01ms !important;
+  }
+
+  @media (max-width: 560px) {
 </style>
 </head>
 <body>
@@ -198,6 +238,11 @@
     <span><kbd>S</kbd> shuffle · <kbd>R</kbd> restart</span>
   </p>
 
+  <p class="motion-note" id="motionNote" hidden>
+    <span id="motionNoteText"></span>
+    <button type="button" class="link-btn" id="motionToggle"></button>
+  </p>
+
   <p class="footnote">One self-contained file - works offline on any phone, tablet or laptop. No internet needed.</p>
 </main>
 
@@ -220,31 +265,31 @@
       o: ["The fewest hops", "The physically nearest route", "The lowest total cost", "The fastest interface speed"],
       a: 2, why: "SPF picks the path with the lowest total cost, not the physically closest one." },
     { m: "Module 2", t: "Router ID", q: "Which order does a router use to choose its OSPF Router ID?",
-      o: ["Highest physical IP → loopback → admin-set", "Admin-set `router-id` → highest loopback → highest active physical", "Lowest interface IP → admin-set → loopback", "Loopback → admin-set → MAC address"],
+      o: ["Highest physical IP → loopback → admin-set `router-id`", "Admin-set `router-id` → highest loopback → highest physical", "Lowest interface IP → admin-set `router-id` → loopback", "Loopback address → admin-set `router-id` → MAC address"],
       a: 1, why: "Admin-configured router-id wins; otherwise the highest loopback IPv4; otherwise the highest active physical IPv4." },
     { m: "Module 2", t: "Areas", q: "What is Area 0 in OSPF?",
-      o: ["The last area created", "A backup area", "The backbone every other area connects through", "The area reserved for loopbacks"],
+      o: ["The area where Router IDs are assigned", "A backup area used only when the backbone fails", "The backbone every other area connects through", "The area reserved for loopback addresses"],
       a: 2, why: "Area 0 is the backbone. In multi-area OSPF all other areas attach to it, directly or through ABRs." },
     { m: "Module 2", t: "ABR", q: "What does an Area Border Router (ABR) do?",
-      o: ["Filters packets between VLANs", "Sits between areas and summarises routes before passing them on", "Encrypts OSPF updates", "Assigns IP addresses in an area"],
+      o: ["Filters packets between VLANs on one router", "Sits between areas and summarises their routes", "Encrypts OSPF updates between areas", "Assigns IP addresses to interfaces in one area"],
       a: 1, why: "An ABR touches Area 0 and another area, and summarises one area's routes for the other - which keeps tables small." },
     { m: "Module 2", t: "Configuration", q: "In `network <address> <wildcard> area <id>`, how do you get the wildcard mask?",
-      o: ["Same as the subnet mask", "The subnet mask doubled", "255.255.255.255 minus the subnet mask", "The gateway address inverted"],
+      o: ["Exactly the same as the subnet mask", "The subnet mask shifted left one bit", "255.255.255.255 minus the subnet mask", "The gateway address with all bits inverted"],
       a: 2, why: "The wildcard is the inverted subnet mask: 255.255.255.255 − subnet mask." },
     { m: "Module 2", t: "Passive interface", q: "What does a passive interface do?",
-      o: ["Stops all routing on the interface", "Sends extra hellos for faster convergence", "Stops OSPF messages leaving it but still advertises its network", "Locks the interface to Area 0"],
+      o: ["Stops all routing on the interface completely", "Sends extra hellos so neighbours converge faster", "No OSPF messages out, network still advertised", "Locks the interface into Area 0 permanently"],
       a: 2, why: "It silences OSPF on that interface (no hellos) while the network is still advertised - ideal for LANs facing end devices." },
     { m: "Module 3", t: "Timers", q: "What are the default hello and dead intervals on a broadcast OSPF link?",
       o: ["5 s and 20 s", "10 s and 40 s", "30 s and 120 s", "10 s and 60 s"],
       a: 1, why: "Hello every 10 s, dead after 40 s (dead = 4 × hello). Both ends must match or no adjacency forms." },
     { m: "Module 2", t: "Scaling", q: "What happens to single-area OSPF as the network grows?",
-      o: ["Nothing changes", "LSDB size, LSA flooding and SPF work all grow", "OSPF automatically converts to multi-area", "Cost values are reset"],
+      o: ["Nothing changes - each router keeps the same load", "LSDB size, LSA flooding and SPF work all grow", "OSPF automatically converts itself to multi-area", "All cost values are reset to the default"],
       a: 1, why: "One area means one big LSDB, more flooding and more SPF recalculations - the reason multi-area OSPF exists." },
     { m: "Module 1", t: "LSDB", q: "What is the Link-State Database (LSDB)?",
-      o: ["The list of blocked routes", "The map every router builds from the LSAs it received", "The ARP table", "The list of loopback addresses"],
+      o: ["The list of routes blocked by the firewall", "The map every router builds from the LSAs it receives", "The ARP cache of every connected device", "The list of loopback addresses on the router"],
       a: 1, why: "Each router floods LSAs until everyone in the area holds the same set; together they form the LSDB map." },
     { m: "Module 1", t: "OSPFv2/v3", q: "A router runs OSPFv2 and OSPFv3 at the same time. What is true?",
-      o: ["They share one LSDB", "They keep separate adjacency, topology and routing tables", "Only one can be active", "They must use the same Router ID"],
+      o: ["They share one combined LSDB and routing table", "Separate adjacency, topology and routing tables", "Only one version can be active on a router", "They must be configured with the same Router ID"],
       a: 1, why: "Each version maintains its own tables - they are never merged, even on the same router." },
 
     // Module 3: DR/BDR, cost, default route
@@ -252,25 +297,25 @@
       o: ["Lowest MAC address first", "Priority first, then highest Router ID", "Highest Router ID first, then priority", "The first router that boots always wins"],
       a: 1, why: "Priority (default 1) is compared first; the Router ID only breaks a tie. Highest becomes DR, second-highest BDR." },
     { m: "Module 3", t: "DR/BDR election", q: "What does an interface priority of 0 mean in the DR election?",
-      o: ["It always becomes DR", "It is excluded from the election entirely", "It becomes BDR only", "It resets the election"],
+      o: ["It always becomes the DR on that segment", "It is excluded from the election entirely", "It can only become the BDR, never DR", "It resets the election for the whole area"],
       a: 1, why: "Priority 0 means the router can never be DR or BDR. Range is 0-255, default 1." },
     { m: "Module 3", t: "Neighbour states", q: "Two drothers show neighbour state Two-Way. What does that mean?",
-      o: ["A configuration error", "The adjacency is normal - drothers only fully sync with DR and BDR", "The timers do not match", "OSPF is not enabled"],
+      o: ["A configuration error that must be fixed", "Normal - drothers only fully sync with DR and BDR", "A sign the hello and dead timers differ", "A sign OSPF is not enabled on the interface"],
       a: 1, why: "Drothers never form full adjacencies with each other - only with the DR and BDR. Two-Way between drothers is normal." },
     { m: "Module 3", t: "Cost", q: "How is OSPF cost calculated?",
       o: ["Hops × 10", "Reference bandwidth ÷ interface bandwidth", "Interface bandwidth × reference bandwidth", "Subnet mask length"],
       a: 1, why: "Cost = reference bandwidth ÷ interface bandwidth, summed along the path. Lower total cost wins." },
     { m: "Module 3", t: "Reference bandwidth", q: "Why must you raise the reference bandwidth on fast links?",
-      o: ["Because the default is too high", "Because at the default, Gigabit and 10-Gigabit both round to cost 1", "Because it reduces Router ID conflicts", "Because Area 0 requires it"],
+      o: ["Because the default value is already too high", "At the default, 1G and 10G both round to cost 1", "Because it prevents Router ID conflicts", "Because Area 0 requires a unique value"],
       a: 1, why: "The default (100 Mbps) is too low: 1G costs 0.1 and 10G costs 0.01, both rounding to 1 - OSPF cannot tell them apart." },
     { m: "Module 3", t: "Default route", q: "Which command makes an OSPF edge router originate a default route?",
-      o: ["default-route ospf", "default-information originate", "network 0.0.0.0 area 0", "redistribute static"],
+      o: ["`default-route ospf`", "`default-information originate`", "`network 0.0.0.0 0.0.0.0 area 0`", "`redistribute static`"],
       a: 1, why: "Add a static default route, then `default-information originate` under `router ospf`." },
     { m: "Module 3", t: "Default route", q: "How does an OSPF-injected default route appear in the routing table?",
       o: ["O", "O IA", "O*E2", "S*"],
       a: 2, why: "It shows as O*E2 - an OSPF external type-2 route (candidate default)." },
     { m: "Module 3", t: "DR/BDR election", q: "A new router with a higher priority joins a LAN that already has a DR. What happens?",
-      o: ["It immediately becomes DR", "Nothing - the current DR keeps its role until it fails", "The election restarts instantly", "Both become DR"],
+      o: ["It immediately becomes the new DR", "Nothing - the DR keeps its role until it fails", "The election restarts immediately and it wins", "It becomes DR together with the old one"],
       a: 1, why: "OSPF does not preempt a healthy DR/BDR. Only clearing the OSPF process or a failure forces a new election." },
     { m: "Module 3", t: "Adjacency", q: "Two routers are cabled together but stuck with no adjacency. Which is NOT one of the usual causes?",
       o: ["Subnet mask mismatch", "Hello/dead timer mismatch", "Network type mismatch", "Different device hostnames"],
@@ -281,7 +326,7 @@
       o: ["Confidentiality = who can see, Integrity = unchanged, Availability = reachable", "Confidentiality = reachable, Integrity = who can see, Availability = unchanged", "Confidentiality = backup, Integrity = firewall, Availability = VPN", "Confidentiality = encrypted, Integrity = fast, Availability = cheap"],
       a: 0, why: "Confidentiality: only authorised people can see it. Integrity: it is not changed without permission. Availability: authorised users can reach it." },
     { m: "Module 4", t: "Security terms", q: "In the security chain, what is an exploit?",
-      o: ["A valuable thing to protect", "A weakness in a system", "The method or tool used to take advantage of a vulnerability", "The chance of damage"],
+      o: ["Something valuable that needs protection", "A weakness that attackers could use", "The method or tool that uses a vulnerability", "The likelihood that damage will happen"],
       a: 2, why: "Asset = the thing, vulnerability = the weakness, threat = what could harm it, exploit = the method using the weakness, risk = the chance of damage, mitigation = the action reducing it." },
     { m: "Module 5", t: "Malware", q: "Which malware usually needs a person to open or run an infected file before it spreads?",
       o: ["Worm", "Virus", "Trojan", "Adware"],
@@ -293,31 +338,31 @@
       o: ["Worm", "Virus", "Trojan horse", "Rootkit"],
       a: 2, why: "A Trojan looks legitimate but does harm once installed - unlike viruses and worms, it does not copy itself." },
     { m: "Module 5", t: "SYN flood", q: "What makes a TCP SYN flood a DoS attack?",
-      o: ["It encrypts the server's files", "Half-open connections pile up and real users cannot connect", "It poisons the ARP cache", "It changes the DNS server"],
+      o: ["It encrypts the server's files with ransomware", "Half-open connections pile up, blocking users", "It poisons the ARP cache of the server", "It changes the DNS server of the client"],
       a: 1, why: "The attacker sends many SYNs; the server answers SYN-ACK and waits for ACKs that never arrive, filling its connection table." },
     { m: "Module 5", t: "ARP", q: "How does ARP cache poisoning let an attacker sit in the middle of traffic?",
-      o: ["By guessing passwords", "By sending fake ARP replies that claim its MAC belongs to the gateway's IP", "By flooding UDP ports", "By taking over DHCP"],
+      o: ["By guessing the administrator password", "By sending fake ARP replies claiming the gateway's IP", "By flooding the server with UDP packets", "By answering DHCP requests before the real server"],
       a: 1, why: "Devices trust unsolicited ARP replies, so the attacker's MAC gets cached against another IP and traffic flows through them." },
     { m: "Module 5", t: "DHCP", q: "Which three wrong settings can a rogue DHCP server hand out?",
-      o: ["Default gateway, DNS server, IP address", "Router ID, area, cost", "SSID, password, channel", "MAC address, port, VLAN"],
+      o: ["Default gateway, DNS server, IP address", "Router ID, area ID, interface cost", "SSID, Wi-Fi password, channel", "MAC address, switch port, VLAN ID"],
       a: 0, why: "A rogue DHCP server can give a wrong gateway (traffic via the attacker), a wrong DNS server (fake sites) or an invalid IP - effectively a DoS." },
     { m: "Module 5", t: "IDS/IPS", q: "What is the difference between IDS and IPS?",
-      o: ["IDS blocks, IPS only alerts", "IDS detects and alerts, IPS also blocks", "They are identical", "IPS is only for email"],
+      o: ["IDS blocks traffic, while IPS only alerts", "IDS detects and alerts, IPS also blocks", "They are identical in what they can do", "IPS only protects email traffic"],
       a: 1, why: "IDS = detect and alert. IPS = detect and also drop/block the malicious traffic." },
     { m: "Module 5", t: "Hashing", q: "What does hashing verify on its own?",
-      o: ["Confidentiality", "Integrity - that the message did not change", "Availability", "Authentication of the sender"],
+      o: ["Confidentiality of the message contents", "Integrity - that the message did not change", "Availability of the service", "Authentication of the sender without a key"],
       a: 1, why: "Same hash = unchanged message. It does not hide the message, and without a key it does not prove who sent it." },
     { m: "Module 5", t: "HMAC", q: "What does HMAC add to a plain hash?",
-      o: ["A shared secret key, giving origin authentication too", "A longer message", "A public key", "Compression"],
+      o: ["A shared secret key for origin authentication", "A longer message that takes more space", "A public key that anyone can use", "Compression that makes it shorter"],
       a: 0, why: "HMAC = hash + shared secret key, so a match proves integrity AND that the sender holds the key." },
     { m: "Module 5", t: "Encryption", q: "Which statement about symmetric encryption is correct?",
-      o: ["It uses a public/private key pair", "It uses one shared secret key and is faster", "It can only sign documents", "It needs a certificate authority"],
+      o: ["It uses a public/private key pair for everything", "It uses one shared secret key and is faster", "It can only be used to sign documents", "It needs a certificate authority to work"],
       a: 1, why: "Symmetric = one shared key for encrypt and decrypt, faster than asymmetric - used for bulk data like VPN traffic (AES)." },
     { m: "Module 5", t: "Encryption", q: "Which group are asymmetric algorithms?",
       o: ["AES, DES, 3DES", "RSA, Diffie-Hellman, ECC", "MD5, SHA-1, SHA-2", "RC4, SEAL"],
       a: 1, why: "Asymmetric uses a public/private key pair - RSA and Diffie-Hellman for key exchange/signatures, ECC for smaller keys. AES/DES are symmetric; MD5/SHA are hashes." },
     { m: "Module 5", t: "Attack types", q: "What is a reconnaissance attack?",
-      o: ["Gathering information about the target before breaking in", "Overloading a server", "Stealing a password", "Modifying packets in transit"],
+      o: ["Gathering information before breaking in", "Overloading a server until it stops responding", "Stealing a user's password with a keylogger", "Modifying packets while they travel in transit"],
       a: 0, why: "Recon is the information-gathering stage - not a compromise yet, but an early warning sign." },
     { m: "Module 5", t: "Security appliances", q: "Which appliance protects email traffic, and which protects web traffic?",
       o: ["ESA = email, WSA = web", "ESA = web, WSA = email", "Both protect email", "Both protect web"],
@@ -325,16 +370,16 @@
 
     // Module 6-7: ACLs
     { m: "Module 6", t: "ACL basics", q: "What part of a packet does an ACL inspect?",
-      o: ["The payload", "The header - source, destination, protocol, port", "Only the MAC address", "Only the payload checksum"],
+      o: ["The payload contents of every packet", "The header fields, never the payload", "Only the source MAC address", "Only the payload checksum"],
       a: 1, why: "ACLs are header-only; they never look at the payload contents." },
     { m: "Module 6", t: "ACL order", q: "ACLs are processed top-down and stop at the first match. What does that imply?",
-      o: ["The order of rules does not matter", "Later rules are never read for a packet that already matched", "The most specific rule is always checked first", "The last rule wins"],
+      o: ["The order of the rules does not matter at all", "Later rules are skipped once a packet matches", "The most specific rule is always checked first", "The last matching rule wins instead"],
       a: 1, why: "First match wins and processing stops - a common trap called shadowing." },
     { m: "Module 6", t: "Shadowing", q: "What is shadowing in an ACL?",
-      o: ["Duplicate remarks", "A broad rule placed early makes narrower rules below it unreachable", "An ACL applied in both directions", "A rule that is commented out"],
+      o: ["Two rules with the same remark", "A broad rule early makes narrow rules unreachable", "An ACL applied in both directions", "A rule that has been commented out by an admin"],
       a: 1, why: "If a broad permit matches first, the specific deny below never runs - put the most specific rules first." },
     { m: "Module 6", t: "Implicit deny", q: "What is the implicit deny?",
-      o: ["An optional last rule", "The invisible final rule that drops any packet no earlier ACE matched", "A rule that allows everything", "A comment line"],
+      o: ["An optional last rule you must configure", "The invisible final rule that drops unmatched packets", "A rule that allows everything by default", "A comment line stored in the config"],
       a: 1, why: "It is automatically appended to every IPv4 ACL. That is why an ACL needs at least one permit or it blocks everything." },
     { m: "Module 6", t: "Wildcard masks", q: "What does the wildcard mask `0.0.0.63` match?",
       o: ["A /24 network", "A /26 network", "One exact host", "All IPv4 addresses"],
@@ -352,10 +397,10 @@
       o: ["Near the destination", "Near the source", "Only on the core router", "Only outbound"],
       a: 1, why: "Near the source - it can see the destination, so unwanted traffic is dropped before it crosses the network." },
     { m: "Module 7", t: "Number ranges", q: "Which number ranges belong to extended ACLs?",
-      o: ["1-99 and 1300-1999", "100-199 and 2000-2699", "1-199 only", "200-299"],
+      o: ["1-99 and 1300-1999", "100-199 and 2000-2699", "1-199 only, in one block", "200-299 and 3000-3999"],
       a: 1, why: "Extended = 100-199 and 2000-2699; standard = 1-99 and 1300-1999." },
     { m: "Module 7", t: "established", q: "What does the `established` keyword allow back in?",
-      o: ["Any TCP traffic", "Only TCP segments with ACK or RST - replies to connections started inside", "All UDP traffic", "Only ICMP"],
+      o: ["Any TCP traffic, from any direction", "Only replies carrying ACK or RST", "All UDP traffic from any source", "Only ICMP echo requests"],
       a: 1, why: "Applied outbound toward the LAN, it lets return traffic of inside-started connections in, while a fresh outside request is denied." },
     { m: "Module 7", t: "VTY", q: "Which command restricts who may log in to the router's VTY lines?",
       o: ["ip access-group <acl> in", "access-class <acl> in", "access-list <acl> in", "line vty permit <acl>"],
@@ -364,7 +409,7 @@
       o: ["After the routing lookup", "Before the routing lookup", "Only after NAT", "Only when the packet leaves"],
       a: 1, why: "Inbound is checked as the packet arrives, before routing - so denied traffic costs no routing work. Outbound is checked after routing." },
     { m: "Module 7", t: "Wildcard masks", q: "In a wildcard mask, what does a bit value of 0 mean?",
-      o: ["Ignore this bit", "This bit must match exactly", "The address is invalid", "Match any value"],
+      o: ["Ignore this bit completely", "This bit must match exactly", "The address is invalid", "Match any value for this bit"],
       a: 1, why: "0 = match exactly, 1 = ignore - the opposite of a subnet mask, where the 1s mark the network part." },
 
     // Module 8-10: WAN, VPN, QoS, management, troubleshooting, virtualization
@@ -372,22 +417,22 @@
       o: ["Broadband internet", "Leased line", "Public Wi-Fi", "Cable modem"],
       a: 1, why: "A leased line gives a dedicated private connection with stable performance; broadband is cheaper but its performance varies." },
     { m: "Module 8", t: "WAN topologies", q: "What is the main weakness of hub-and-spoke?",
-      o: ["It needs too many links", "The hub is a bottleneck and single point of failure", "It cannot reach the internet", "It has no routing"],
+      o: ["It needs far too many physical links between all sites", "The hub is a bottleneck and single point of failure", "It cannot reach the internet without a VPN", "It has no routing capability on any device"],
       a: 1, why: "Every branch depends on the hub - and branch-to-branch traffic has to pass through it." },
     { m: "Module 8", t: "WAN topologies", q: "What is the trade-off of a full-mesh topology?",
-      o: ["No redundancy", "Many links = more cost and complexity", "It only works with two sites", "It cannot route directly"],
+      o: ["No redundancy between sites at all", "Many links = more cost and complexity", "It only works with exactly two sites", "It cannot route traffic directly"],
       a: 1, why: "Full mesh gives direct paths and redundancy, but the number of links, cost and complexity grow fast - practical with fewer sites." },
     { m: "Module 8", t: "VPN", q: "What distinguishes a remote-access VPN from a site-to-site VPN?",
-      o: ["Remote-access connects one user/device; site-to-site connects two networks", "Remote-access is always unencrypted", "Site-to-site needs no gateways", "There is no difference"],
+      o: ["Remote-access = one user; site-to-site = two networks", "Remote-access is always unencrypted, site-to-site is not", "Site-to-site needs no gateways at either end", "There is no practical difference between them"],
       a: 0, why: "Remote-access = individual client to the organisation (often browser or client based). Site-to-site = two networks joined by gateways." },
     { m: "Module 8", t: "IPsec", q: "What does IPsec tunnel mode do that transport mode does not?",
-      o: ["Encrypts only the payload", "Encapsulates the whole original packet and adds a new outer IP header", "Works without keys", "Protects only UDP"],
+      o: ["Encrypts only the payload, keeping the header", "Wraps the whole packet in a new outer IP header", "Works without any keys or negotiation", "Protects only UDP traffic by design"],
       a: 1, why: "Tunnel mode wraps the entire IP packet in a new outer header (gateway-to-gateway, hides internal addressing). Transport mode protects just the payload." },
     { m: "Module 8", t: "IPsec", q: "Which IPsec component negotiates security associations and keys?",
       o: ["ESP", "IKE", "AH only", "TCP"],
       a: 1, why: "IKE handles the negotiation of security associations and keying material; ESP carries the encryption and integrity protection." },
     { m: "Module 8", t: "QoS", q: "Which statement about QoS is correct?",
-      o: ["It creates more bandwidth", "It allocates existing bandwidth when the network is congested", "It replaces encryption", "It only works on WAN links"],
+      o: ["It creates more bandwidth for the network", "It allocates existing bandwidth during congestion", "It replaces the need for encryption", "It only works on WAN links"],
       a: 1, why: "QoS does not add bandwidth - it decides how available capacity is shared (queuing, shaping, policing, marking)." },
     { m: "Module 8", t: "QoS", q: "What is jitter?",
       o: ["Total bandwidth", "Variation in packet delay", "Packets that never arrive", "The configured speed"],
@@ -396,19 +441,19 @@
       o: ["MAC address", "DSCP in the IP header", "TTL", "Checksum"],
       a: 1, why: "DSCP is the IP-header marking field; devices then need policies that honour the mark." },
     { m: "Module 9", t: "SNMP", q: "What does SNMPv3 add over SNMPv2c?",
-      o: ["Authentication and privacy", "Faster polls", "A new OID format", "IPv6 support only"],
+      o: ["Authentication and privacy", "Faster polling intervals", "A new OID number format", "IPv6 support only"],
       a: 0, why: "v1/v2c rely on community strings; v3 supports authentication and privacy options." },
     { m: "Module 9", t: "Syslog", q: "In Syslog severity, which is the most severe level?",
       o: ["7 Debugging", "6 Informational", "0 Emergency", "4 Warning"],
       a: 2, why: "0 Emergency (system unusable) down to 7 Debugging - lower number = more severe." },
     { m: "Module 9", t: "NTP", q: "Why is NTP important on a network?",
-      o: ["It assigns IP addresses", "It synchronises clocks so logs can be correlated", "It encrypts management traffic", "It discovers neighbours"],
+      o: ["It assigns IP addresses to new devices", "It syncs clocks so logs can be correlated", "It encrypts all management traffic", "It discovers directly connected neighbours"],
       a: 1, why: "Consistent time across devices makes log correlation and troubleshooting possible." },
     { m: "Module 9", t: "Troubleshooting", q: "What is the first step of the repeatable troubleshooting method?",
-      o: ["Implement a solution", "Establish a theory", "Identify the problem and gather symptoms", "Document"],
+      o: ["Implement the first solution that comes to mind", "Establish a theory without collecting evidence", "Identify the problem and gather symptoms", "Document the outcome before doing anything"],
       a: 2, why: "Identify first (symptoms, scope), then theory → test → implement → verify → document. If the theory fails, go back to evidence." },
     { m: "Module 10", t: "SDN", q: "What does Software-Defined Networking separate?",
-      o: ["IPv4 from IPv6", "The control plane from the data plane", "LAN from WAN", "Users from groups"],
+      o: ["IPv4 addresses from IPv6 addresses", "The control plane from the data plane", "The LAN from the WAN", "User accounts from groups"],
       a: 1, why: "The controller decides policy (control plane) while devices forward packets (data plane) - giving a central logical view." },
     { m: "Module 10", t: "Virtualization", q: "Where does a Type 1 hypervisor run?",
       o: ["On top of a host operating system", "Directly on the hardware", "Inside a browser", "On a switch"],
@@ -447,6 +492,27 @@
   };
 
   var KEYS = ["A", "B", "C", "D"];
+  var optionOrder = {}; // question index -> displayed order of option indexes
+
+  /* motion preference (follows the system setting, overridable) */
+  var MOTION_KEY = "comnet-reviewer-motion";
+  var motionOverride = null;
+  try { motionOverride = localStorage.getItem(MOTION_KEY); } catch (e) {}
+  function motionOff() {
+    if (motionOverride === "on") return false;
+    if (motionOverride === "off") return true;
+    return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
+  function applyMotion() {
+    document.body.classList.toggle("no-motion", motionOff());
+  }
+  function playCardAnim(kind) {
+    if (motionOff()) return;
+    var card = document.getElementById("card");
+    card.classList.remove("anim-next", "anim-prev", "anim-riffle");
+    void card.offsetWidth; // restart the animation
+    card.classList.add(kind === "riffle" ? "anim-riffle" : kind === "prev" ? "anim-prev" : "anim-next");
+  }
 
   function shuffle(arr) {
     for (var i = arr.length - 1; i > 0; i--) {
@@ -466,11 +532,19 @@
   function start(shuffled) {
     order = QUESTIONS.map(function (_, i) { return i; });
     if (shuffled) shuffle(order);
+    // shuffle the options too, so the answer position is never predictable
+    optionOrder = {};
+    QUESTIONS.forEach(function (q, qi) {
+      var idxs = q.o.map(function (_, k) { return k; });
+      shuffle(idxs);
+      optionOrder[qi] = idxs;
+    });
     idx = 0;
     answers = {};
     els.summaryView.hidden = true;
     els.quizView.hidden = false;
     render();
+    playCardAnim(shuffled ? "riffle" : "next");
   }
 
   function showSummary() {
@@ -513,9 +587,10 @@
     els.counter.textContent = (idx + 1) + " / " + order.length;
     els.prompt.textContent = q.q;
 
-    // options
+    // options, in this session's shuffled order
     els.options.innerHTML = "";
-    q.o.forEach(function (text, i) {
+    var shown = optionOrder[qi] || q.o.map(function (_, k) { return k; });
+    shown.forEach(function (orig, i) {
       var li = document.createElement("li");
       var btn = document.createElement("button");
       btn.type = "button";
@@ -524,7 +599,7 @@
       key.className = "key";
       key.textContent = KEYS[i];
       var label = document.createElement("span");
-      label.textContent = text;
+      label.textContent = q.o[orig];
       btn.appendChild(key); btn.appendChild(label);
       btn.addEventListener("click", function () { choose(i); });
       li.appendChild(btn);
@@ -532,9 +607,8 @@
     });
 
     // restore answered state
-    var chosen = answers[idx];
-    if (chosen !== undefined) {
-      paint(chosen);
+    if (answers[idx] !== undefined) {
+      paint();
       els.nextBtn.disabled = false;
     } else {
       els.explain.hidden = true;
@@ -544,39 +618,47 @@
     els.prevBtn.disabled = idx === 0;
     els.nextBtn.textContent = idx === order.length - 1 ? "Finish" : "Next";
 
+    updateMeters();
+  }
+
+  function updateMeters() {
     var pct = Math.round((answeredCount() / order.length) * 100);
     els.progressFill.style.width = pct + "%";
     els.progress.setAttribute("aria-valuenow", pct);
     els.score.innerHTML = "<strong>" + correctCount() + "</strong> / " + answeredCount();
   }
 
-  function paint(chosen) {
-    var q = QUESTIONS[order[idx]];
-    var buttons = els.options.querySelectorAll(".opt");
-    buttons.forEach(function (btn, i) {
+  function paint() {
+    var qi = order[idx];
+    var q = QUESTIONS[qi];
+    var shown = optionOrder[qi] || q.o.map(function (_, k) { return k; });
+    var chosen = answers[idx];
+    els.options.querySelectorAll(".opt").forEach(function (btn, i) {
       btn.disabled = true;
-      if (i === q.a) btn.classList.add("correct");
-      if (i === chosen && chosen !== q.a) btn.classList.add("wrong");
+      var orig = shown[i];
+      if (orig === q.a) btn.classList.add("correct");
+      if (orig === chosen && chosen !== q.a) btn.classList.add("wrong");
     });
     els.explain.hidden = false;
     els.explain.innerHTML = (chosen === q.a ? "<b>Correct.</b> " : "<b>Not quite.</b> ") + q.why;
   }
 
-  function choose(option) {
+  function choose(pos) {
     if (answers[idx] !== undefined) return;
-    answers[idx] = option;
-    paint(option);
+    var shown = optionOrder[order[idx]];
+    answers[idx] = shown ? shown[pos] : pos;
+    paint();
     els.nextBtn.disabled = false;
-    render();
+    updateMeters();
   }
 
   function next() {
-    if (idx < order.length - 1) { idx++; render(); return; }
+    if (idx < order.length - 1) { idx++; render(); playCardAnim("next"); return; }
     showSummary();
   }
 
   function prev() {
-    if (idx > 0) { idx--; render(); }
+    if (idx > 0) { idx--; render(); playCardAnim("prev"); }
   }
 
   /* ------------------------------------------------------------------ *
@@ -598,6 +680,31 @@
     if (k === "r") { start(false); e.preventDefault(); }
   });
 
+  document.getElementById("motionToggle").addEventListener("click", function () {
+    motionOverride = motionOff() ? "on" : "off";
+    try { localStorage.setItem(MOTION_KEY, motionOverride); } catch (e) {}
+    applyMotion();
+    refreshMotionNote();
+  });
+
+  function refreshMotionNote() {
+    var note = document.getElementById("motionNote");
+    var label = document.getElementById("motionNoteText");
+    var btn = document.getElementById("motionToggle");
+    var sysReduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    if (!sysReduced) { note.hidden = true; return; }
+    note.hidden = false;
+    if (motionOff()) {
+      label.textContent = "Motion reduced by your system settings. ";
+      btn.textContent = "Enable motion";
+    } else {
+      label.textContent = "Motion enabled. ";
+      btn.textContent = "Disable motion";
+    }
+  }
+
+  applyMotion();
+  refreshMotionNote();
   start(false);
 })();
 </script>

@@ -499,9 +499,8 @@
   var motionOverride = null;
   try { motionOverride = localStorage.getItem(MOTION_KEY); } catch (e) {}
   function motionOff() {
-    if (motionOverride === "on") return false;
     if (motionOverride === "off") return true;
-    return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    return false; // animations on by default; the system preference is only offered as a toggle
   }
   function applyMotion() {
     document.body.classList.toggle("no-motion", motionOff());
@@ -695,10 +694,10 @@
     if (!sysReduced) { note.hidden = true; return; }
     note.hidden = false;
     if (motionOff()) {
-      label.textContent = "Motion reduced by your system settings. ";
+      label.textContent = "Motion is off. ";
       btn.textContent = "Enable motion";
     } else {
-      label.textContent = "Motion enabled. ";
+      label.textContent = "Your system prefers reduced motion. ";
       btn.textContent = "Disable motion";
     }
   }
